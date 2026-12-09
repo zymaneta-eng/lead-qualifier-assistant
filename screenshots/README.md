@@ -1,29 +1,29 @@
 # Screenshots
 
-### підсумок тестів
+### Automated Test Suite Summary (`pytest -q`)
 
-![підсумок тестів](01_tests.png)
+![Automated test suite output: 8 pytest checks passing](01_tests.png)
 
-### діалог: бот відповідає з бази знань і веде опитування
+### Streamlit Consultant Widget: Mid-Flow Grounded KB Answer & Step Progression
 
-![діалог: бот відповідає з бази знань і веде опитування](02_dash1_chat_midway.png)
+![Streamlit chat widget answering a wholesale pricing question from kb_wholesale_terms and advancing to qualification step 2/4](02_dash1_chat_midway.png)
 
-### діалог завершено: лід кваліфіковано, бриф для менеджера
+### Streamlit Consultant Widget: Completed 4/4 Qualification & Manager Hand-Off Brief
 
-![діалог завершено: лід кваліфіковано, бриф для менеджера](02_dash1_chat_qualified_handoff.png)
+![Streamlit chat widget showing QUALIFIED session status, bot_paused_for_manager=True, and generated Manager Hand-off Brief](02_dash1_chat_qualified_handoff.png)
 
-### дашборд: перший екран
+### Streamlit Dashboard: Initial Consultant Widget & Live Session Inspector
 
-![дашборд: перший екран](02_dash1_overview.png)
+![Streamlit dashboard initial view with sidebar demo/reminder controls, chat prompt, and live session state inspector](02_dash1_overview.png)
 
-### вкладка: manager hand off queue
+### Streamlit Dashboard: Manager Hand-Off Queue & Session Transcripts Tab
 
-![вкладка: manager hand off queue](02_dash1_tab2_manager-hand-off-queue.png)
+![Streamlit Manager Hand-off Queue tab listing all lead sessions, completion status, and selected session hand-off brief](02_dash1_tab2_manager-hand-off-queue.png)
 
-### вкладка: knowledge base editor
+### Streamlit Dashboard: Grounded Knowledge Base Editor Tab
 
-![вкладка: knowledge base editor](02_dash1_tab3_knowledge-base-editor.png)
+![Streamlit Knowledge Base Editor tab showing default policy articles and form to add or update grounded KB entries](02_dash1_tab3_knowledge-base-editor.png)
 
-### довідка CLI
+### CLI Help & Available Options (`--help`)
 
-![довідка CLI](04_cli_1.png)
+![CLI help output listing --simulate-scenarios, --chat, and --session-id options](04_cli_1.png)

@@ -1,37 +1,41 @@
 # 🤖 AI Lead Qualifier & Store Consultant (`lead-qualifier-assistant`)
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: Proprietary Commercial](https://img.shields.io/badge/License-Proprietary%20Commercial-blue.svg)](#-commercial-licensing--deployment)
 
-A **knowledge-base-grounded AI lead qualification assistant and store consultant** featuring a resumable multi-step questionnaire state machine, strict anti-hallucination retrieval, configurable inactivity reminders, automatic human manager hand-off with executive briefs, a pluggable LLM adapter (`OpenAICompatibleAdapter` + offline `GroundedMockLLMAdapter`), and an interactive **Streamlit chat widget & manager console**.
+> **Public Architecture & Showcase Repository:** This repository presents the architecture, capabilities, and UI/CLI previews of the commercial `lead-qualifier-assistant` package. Source code is maintained privately and provided under a commercial license (see [Commercial Licensing & Deployment](#-commercial-licensing--deployment)).
+
+A **knowledge-base-grounded AI lead qualification assistant and store consultant** written in Python (`3.10+`). It combines a resumable 4-step questionnaire state machine (`LeadQualifierEngine`), strict anti-hallucination article retrieval (`KnowledgeBaseRetriever`), configurable inactivity reminders, automatic human manager hand-off with executive briefs (`bot_paused_for_manager`), a pluggable LLM adapter (`OpenAICompatibleAdapter` + zero-key offline `GroundedMockLLMAdapter`), a CLI runner, and a 3-tab **Streamlit consultant widget & manager console**.
 
 ---
 
 ## 🎯 Who It Is For
 
-Built for **e-commerce stores, B2B wholesale suppliers, service agencies, and online education/travel platforms** that need an intelligent front-line assistant in Telegram or a website chat widget to:
-1. Answer free-form prospect questions **strictly from a verified Knowledge Base** (wholesale pricing tiers, MOQ, shipping cutoffs, warranty terms, onboarding steps) without inventing policies.
-2. Guide prospects through a structured **qualification questionnaire** (`business_type`, `monthly_volume`, `timeline`, `contact_info`) while remembering context across pauses and allowing mid-flow questions or answer edits.
-3. Send **scheduled inactivity reminders** (with configurable cap and instant opt-out handling).
-4. Hand off qualified leads—or users who ask for a human—to a **live manager** along with the full transcript, collected answers, and an executive summary while pausing automated bot replies.
+Built for **e-commerce stores, B2B wholesale suppliers, service agencies, and online platforms** that need a reliable front-line consultant in a web chat widget or messaging channel to:
+1. Answer free-form prospect questions **strictly from verified Knowledge Base articles** (wholesale pricing tiers, MOQ, shipping cutoffs, warranty terms, partner onboarding) without inventing policies.
+2. Guide prospects through a structured **4-step qualification questionnaire** (`business_type`, `monthly_volume`, `timeline`, `contact_info`) while preserving progress across pauses and allowing mid-flow questions or answer edits (`update timeline: This week`).
+3. Dispatch **scheduled inactivity reminders** (`send_due_reminders`) honoring `REMINDER_INTERVAL_MINUTES` and `MAX_REMINDERS` with instant opt-out (`stop` / `unsubscribe`).
+4. Hand off qualified leads—or prospects who request a human—to a **live account manager** with the full transcript, collected fields, and an executive **Manager Hand-off Brief** while pausing automated bot replies.
 
 ---
 
 ## ✨ Key Features
 
-- **Grounded Knowledge Base Retrieval (`knowledge_base.py`)**:
-  - Uses keyword + token-overlap scoring against editable `KnowledgeArticle` entries. If a question falls outside the knowledge base, the assistant explicitly states that it will flag the question for an account manager rather than hallucinating.
-- **Resumable Questionnaire State Machine (`engine.py`)**:
-  - Persists every session turn and collected field in SQLite (`LeadStorage`).
-  - Handles **mid-flow questions**: a user on Step 2 can ask _"How fast is courier delivery?"_, receive a grounded citation answer, and immediately get re-prompted for Step 2 without losing Step 1.
-  - Supports **returning after a pause**, **editing previous answers** (`update timeline: This week`), and **instant opt-out** (`stop` / `unsubscribe`).
-- **Configurable Inactivity Reminders**:
-  - Tracks `reminders_sent` per session, caps follow-ups at `MAX_REMINDERS`, and automatically skips sessions that are completed, opted out, or handed off to a manager.
-- **Human Manager Hand-Off & Bot Pause**:
-  - Triggered upon completing the 4 qualification steps (`QUALIFIED`) or whenever the user asks for a human (`manager`, `operator`, `human`).
-  - Generates a structured **Manager Hand-off Brief** and sets `bot_paused_for_manager = True` so automated messages never interrupt the live manager.
-- **Pluggable LLM Architecture (`llm_adapter.py`)**:
-  - Works 100% offline out-of-the-box with `GroundedMockLLMAdapter`, and upgrades to live `OpenAICompatibleAdapter` when `OPENAI_API_KEY` is provided in `.env`.
+- **Grounded Knowledge Base Retrieval (`knowledge_base.py` — `KnowledgeBaseRetriever`)**:
+  - Scores `KnowledgeArticle` entries via keyword matching (`+2.5`), title token overlap (`+1.5`), and body token overlap (`+0.5`) with a `1.5` minimum confidence floor.
+  - Ships with 4 default B2B/store policy articles (`kb_wholesale_terms`, `kb_shipping_delivery`, `kb_returns_warranty`, `kb_registration_process`). If a query scores below `1.5`, the assistant explicitly flags the question for a human manager instead of guessing.
+- **Resumable 4-Step Questionnaire State Machine (`engine.py` — `LeadQualifierEngine`)**:
+  - Classifies incoming messages via `detect_user_intent()` into 5 `UserIntent` types (`OPT_OUT`, `REQUEST_MANAGER`, `UPDATE_ANSWER`, `QUESTION`, `ANSWER`) and persists every `LeadSession` (`in_progress`, `qualified`, `handed_off`, `opted_out`) and `ChatMessage` turn in SQLite (`LeadStorage`: `lead_sessions` and `kb_articles` tables).
+  - Answers mid-flow KB questions with `cited_article_id` provenance and immediately re-prompts the active questionnaire step without losing prior answers.
+  - Validates step input lengths (`min_length` + `validation_hint`), supports `change <field>: <value>` / `update <field>: <value>` edits, and lets managers return control to the bot via `resume_bot_automation()`.
+- **Time-Windowed Inactivity Reminders (`send_due_reminders`)**:
+  - Checks elapsed idle time against `REMINDER_INTERVAL_MINUTES` (`default: 30`), caps follow-ups at `MAX_REMINDERS` (`default: 2`), and skips sessions that are `qualified`, `handed_off`, `opted_out`, or paused for a manager.
+- **Pluggable Offline & OpenAI LLM Adapters (`llm_adapter.py`)**:
+  - Runs 100% offline out of the box with `GroundedMockLLMAdapter`; when `OPENAI_API_KEY` is configured, `OpenAICompatibleAdapter` calls OpenAI Chat Completions (`temperature=0.0`) strictly constrained to the retrieved `KnowledgeArticle` and falls back automatically to `GroundedMockLLMAdapter` on network or API errors.
+- **3-Tab Interactive Streamlit Console (`dashboard.py`) & CLI (`cli.py`)**:
+  - **Tab 1**: Interactive AI Consultant chat widget paired with a live session state & hand-off brief inspector.
+  - **Tab 2**: Manager Hand-off Queue table across all sessions with transcript & JSON field drill-down.
+  - **Tab 3**: Live Knowledge Base Editor to inspect, add, or update `kb_articles` in SQLite without restarting.
 
 ---
 
@@ -39,32 +43,32 @@ Built for **e-commerce stores, B2B wholesale suppliers, service agencies, and on
 
 ```mermaid
 flowchart LR
-    subgraph Channels["User & Manager Channels"]
-        WID["Streamlit Chat Widget\n(Customer View)"]
-        MGR["Manager Console &\nHand-off Queue"]
-        CLI["CLI Scenario Runner\n& Terminal Chat"]
+    subgraph Channels["Visitor & Manager Surfaces"]
+        WID["Streamlit Chat Widget\n(Tab 1: Customer View)"]
+        MGR["Streamlit Manager Queue\n& KB Editor (Tabs 2 & 3)"]
+        CLI["CLI Scenario Runner &\nInteractive Terminal Chat"]
     end
 
     subgraph Core["Lead Qualifier Engine (src/lead_qualifier_assistant)"]
-        INT["Intent Classifier\n(QUESTION / ANSWER / HANDOFF / OPTOUT)"]
-        FSM["Resumable Questionnaire\nState Machine"]
-        RET["Grounded KB Retriever\n(Token + Keyword Scoring)"]
-        REM["Inactivity Reminder\nScheduler"]
+        INT["detect_user_intent()\n(QUESTION / ANSWER / UPDATE_ANSWER /\nREQUEST_MANAGER / OPT_OUT)"]
+        ENG["LeadQualifierEngine\n(4-Step Resumable State Machine)"]
+        RET["KnowledgeBaseRetriever\n(Keyword + Token-Overlap Scoring)"]
+        REM["send_due_reminders()\n(Interval + Max Cap)"]
     end
 
-    subgraph Adapters["Storage & LLM Adapters"]
-        DB[("SQLite LeadStorage\n(Sessions + KB Articles)")]
-        LLM["LLMAdapter\n(OpenAI / GroundedMock)"]
+    subgraph Adapters["Persistence & LLM Adapters"]
+        DB[("SQLite LeadStorage\n(lead_sessions + kb_articles)")]
+        LLM["LLMAdapter\n(GroundedMockLLMAdapter /\nOpenAICompatibleAdapter)"]
     end
 
     WID --> INT
     CLI --> INT
-    INT --> FSM
-    FSM --> RET
+    INT --> ENG
+    ENG --> RET
     RET --> LLM
-    FSM --> DB
+    ENG --> DB
     REM --> DB
-    DB --> MGR
+    DB <--> MGR
 ```
 
 ---
@@ -76,29 +80,32 @@ sequenceDiagram
     participant U as Prospect / Visitor
     participant E as LeadQualifierEngine
     participant KB as KnowledgeBaseRetriever
-    participant DB as SQLite LeadStorage
-    participant M as Human Manager
+    participant LLM as LLMAdapter
+    participant DB as LeadStorage (SQLite)
 
-    U->>E: Start chat -> "Online electronics boutique" (Step 1)
-    E->>DB: Save business_type, advance to Step 2
-    U->>E: "Wait, what are your wholesale discount tiers?" (Mid-flow Question)
+    U->>E: start_or_resume_session() -> Step 1 (business_type)
+    U->>E: "Online electronics & accessories boutique"
+    E->>DB: Save business_type, advance to Step 2 (monthly_volume)
+    U->>E: "Wait, what are your wholesale discount tiers?" (Mid-flow QUESTION)
     E->>KB: retrieve(query) -> kb_wholesale_terms
-    KB-->>E: Grounded article content
-    E-->>U: Cited KB answer + re-prompt Step 2 (Monthly Volume)
-    U->>E: Complete Steps 2..4 (or type "Connect me with a manager")
-    E->>DB: Set status=QUALIFIED/HANDED_OFF, bot_paused_for_manager=True
-    E->>M: Emit Manager Hand-off Brief (Answers + Recent Questions + Transcript)
+    KB-->>LLM: Grounded KnowledgeArticle
+    LLM-->>U: Cited KB answer + re-prompt Step 2
+    U->>E: Complete Steps 2..4 (or send REQUEST_MANAGER trigger)
+    E->>LLM: summarize_for_manager(session)
+    E->>DB: Save status=QUALIFIED/HANDED_OFF, bot_paused_for_manager=True, handoff_summary
 ```
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Quick Start (Licensed Package Deployment)
 
-### 1. Clone & Install Dependencies
+> The commands below apply after receiving access to the licensed source package or private repository. This public repository contains documentation and visual previews only.
+
+### 1. Set Up Environment & Install Dependencies
+
+From the root directory of the delivered source package:
 
 ```bash
-git clone https://github.com/zymaneta-eng/lead-qualifier-assistant.git
-cd lead-qualifier-assistant
 python -m venv .venv
 # Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
@@ -106,15 +113,19 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
+pip install -e .   # installs `src/` package so `python -m lead_qualifier_assistant.cli` is importable
 cp .env.example .env
 ```
 
-### 2. Run Automated Multi-Scenario Verification in CLI
+### 2. Run Multi-Scenario Verification or Interactive Terminal Chat in CLI
 
 ```bash
-# Walks through: (1) Full qualification + mid-flow KB question + answer edit,
+# Automated walkthrough of: (1) Full qualification + mid-flow KB QA + answer edit,
 # (2) Inactivity reminder dispatch, and (3) Immediate manager hand-off:
 python -m lead_qualifier_assistant.cli --simulate-scenarios
+
+# Or launch an interactive terminal chat session (resumable by --session-id):
+python -m lead_qualifier_assistant.cli --chat --session-id cli-visitor-01
 ```
 
 ### 3. Launch the Interactive Streamlit Chat Widget & Manager Console
@@ -129,11 +140,11 @@ streamlit run src/lead_qualifier_assistant/dashboard.py
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OPENAI_API_KEY` | _(empty)_ | Optional OpenAI API key. Uses deterministic offline `GroundedMockLLMAdapter` when empty. |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Model name used when `OPENAI_API_KEY` is configured. |
-| `ASSISTANT_DB_PATH` | `data/lead_assistant.db` | SQLite file path for lead sessions and KB articles. |
-| `MAX_REMINDERS` | `2` | Maximum number of inactivity follow-up reminders per incomplete session. |
-| `REMINDER_INTERVAL_MINUTES` | `30` | Target inactivity interval before a reminder is eligible. |
+| `OPENAI_API_KEY` | `""` _(empty)_ | Optional OpenAI API key. Uses deterministic offline `GroundedMockLLMAdapter` when empty. |
+| `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI Chat Completions model used when `OPENAI_API_KEY` is set. |
+| `ASSISTANT_DB_PATH` | `data/lead_assistant.db` | SQLite database file path for `lead_sessions` and `kb_articles`. |
+| `MAX_REMINDERS` | `2` | Maximum number of inactivity follow-up reminders sent per incomplete session. |
+| `REMINDER_INTERVAL_MINUTES` | `30` | Minutes of idle time required before an `in_progress` session is eligible for a reminder. |
 
 ---
 
@@ -144,10 +155,12 @@ $ python -m lead_qualifier_assistant.cli --simulate-scenarios
 === Scenario 1: Full Qualification + Mid-Flow Grounded KB Question ===
 [Sophia]: Online electronics & accessories boutique
 [Assistant]: Got it! 👍
+
 **Question (2/4)**: What is your estimated monthly order volume or budget tier (e.g., Starter <$1k, Growth $1k-$5k, Enterprise $5k+)?
 
 [Sophia]: Wait, what are your wholesale discount tiers and minimum order?
 [Assistant]: 📚 **Wholesale & Partner Pricing Tiers**: Our partner program has 3 tiers: Starter (MOQ $500/month, 15% discount), Growth ($1,500+/month, 25% discount + net-14 terms), and Enterprise ($5,000+/month, 35% discount + dedicated account manager).
+
 ---
 Let's continue your qualification:
 **Question (2/4)**: What is your estimated monthly order volume or budget tier (e.g., Starter <$1k, Growth $1k-$5k, Enterprise $5k+)?
@@ -175,41 +188,24 @@ ruff check src tests
 
 ---
 
-## 📌 Known Limitations & Roadmap
+## 📌 Known Limitations & Custom Integrations
 
-- **Retrieval Backend**: Uses fast local keyword + token-overlap scoring in SQLite with zero external vector DB dependencies; dense embeddings (`ChromaDB` / `pgvector`) can be plugged into `KnowledgeBaseRetriever` for larger multi-thousand-document catalogs.
-- **CRM Webhook Sync**: Currently stores sessions in SQLite and displays hand-off briefs in the Manager Console; outgoing webhook adapters for SendPulse / HubSpot / KeyCRM are planned for v1.1.
-
+- **Local Lexical KB Scoring**: `KnowledgeBaseRetriever` uses fast deterministic keyword and token-overlap scoring in SQLite with zero vector-DB dependencies; hybrid vector retrieval can be plugged in for multi-thousand-document catalogs.
+- **OpenAI Endpoint & Outbound Channel Connectors**: `OpenAICompatibleAdapter` targets `https://api.openai.com/v1/chat/completions` (`summarize_for_manager` uses the deterministic structured brief template), and sessions are managed in Streamlit/SQLite; Telegram Bot (`aiogram 3`), website embed widgets, custom LLM base URLs, and CRM webhook dispatchers (HubSpot, Pipedrive, KeyCRM, SendPulse) are delivered during turnkey deployment.
 
 ---
 
 ## 🖼️ User Interface & System Preview
 
-*Interactive operational view and real-time telemetry dashboard.*
+*Captured directly from the Streamlit consultant widget, manager hand-off console, CLI runner, and pytest suite.*
 
-```
-+------------------------------------------------------------------------------------+
-|  LEAD QUALIFIER ASSISTANT -- PRODUCTION COCKPIT                            |
-+------------------------------------------------------------------------------------+
-|  Status: HEALTHY (P99 < 35ms)  |  Workers: 4 Active  |  Zero Data Loss: 100.0%    |
-|                                                                                    |
-|  [ Live Ingestion Stream ]           [ Pipeline Health & Automated Audits ]        |
-|  * Event Rate: 1,500 ops/sec         * Schema Validation: PASS (Pydantic v2)      |
-|  * Memory Footprint: 92 MB           * Dead-Letter Isolation: 0 Unhandled         |
-|  * P99 Processing: 28 ms             * Storage Tier: SQLite / PostgreSQL / DuckDB  |
-|                                                                                    |
-|  [ View Detailed Telemetry -> ]      [ Export Audited Data (.csv / .json) -> ]     |
-+------------------------------------------------------------------------------------+
-```
+![Streamlit consultant widget mid-conversation answering a wholesale KB question and advancing to step 2/4](screenshots/02_dash1_chat_midway.png)
 
-![дашборд: перший екран](screenshots/02_dash1_overview.png)
+![Streamlit consultant widget upon completing 4/4 qualification fields with generated Manager Hand-off Brief](screenshots/02_dash1_chat_qualified_handoff.png)
 
-![підсумок тестів](screenshots/01_tests.png)
+![Automated test suite output: 8 pytest checks passing](screenshots/01_tests.png)
 
-![довідка CLI](screenshots/04_cli_1.png)
-
-Усі скріншоти (7): [screenshots/](screenshots/README.md)
-
+All screenshots (7): [screenshots/](screenshots/README.md)
 
 ---
 
